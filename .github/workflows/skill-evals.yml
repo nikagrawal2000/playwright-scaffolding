@@ -1,0 +1,98 @@
+# Runs the skill-creator eval harness against the ai-native-workflow eval set.
+# Answers one question on a schedule: do the router-skill's trigger prompts
+# still trigger it? (Full behavioral grading stays a local/manual loop —
+# run_loop.py — because it iterates on descriptions and costs real tokens.)
+#
+# Requires the ANTHROPIC_API_KEY repository secret. In the canonical repo a
+# missing secret FAILS the job (a rotated/deleted secret must not turn the
+# weekly gate into a permanently green no-op); forks and secret-less clones
+# report SKIPPED and exit green so they don't go red.
+name: Skill Evals
+
+permissions:
+    contents: read
+
+on:
+    workflow_dispatch:
+    schedule:
+        - cron: '0 6 * * 1' # Mondays 06:00 UTC
+
+jobs:
+    trigger-evals:
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Check for API key
+              id: key
+              env:
+                  ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+              run: |
+                  if [ -z "$ANTHROPIC_API_KEY" ]; then
+                    if [ "$GITHUB_REPOSITORY" = "Agentic-QE/Playwright-Scaffold-AI-Assisted-Development" ]; then
+                      echo "::error::ANTHROPIC_API_KEY secret not set in the canonical repo — the weekly eval gate would be a silent no-op."
+                      exit 1
+                    fi
+                    echo "present=false" >> "$GITHUB_OUTPUT"
+                    echo "::warning::ANTHROPIC_API_KEY secret not set — skill evals SKIPPED, not passed."
+                  else
+                    echo "present=true" >> "$GITHUB_OUTPUT"
+                  fi
+
+            - uses: actions/setup-node@v7
+              if: steps.key.outputs.present == 'true'
+              with:
+                  node-version: 22
+
+            - name: Install Claude Code CLI
+              if: steps.key.outputs.present == 'true'
+              # Pinned: this job holds ANTHROPIC_API_KEY in its env — an
+              # unpinned `latest` would hand a compromised release the secret.
+              # Bump deliberately.
+              run: npm install -g @anthropic-ai/claude-code@2.1.220
+
+            - name: Run trigger evals (ai-native-workflow)
+              if: steps.key.outputs.present == 'true'
+              env:
+                  ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+              run: |
+                  # `| tee` would otherwise mask run_eval.py's exit code.
+                  set -o pipefail
+                  # NB: the vendored harness needs Python >= 3.10 (PEP 604 annotations).
+                  # evals.json is behavioral; the vendored harness executes trigger
+                  # evals — derive the trigger set from the same source of truth.
+                  python3 .claude/skills/ai-native-workflow/evals/build_trigger_set.py \
+                    > /tmp/trigger-evals.json
+                  # run_eval.py imports package-relative (scripts.utils) — run with the
+                  # skill-creator directory on PYTHONPATH.
+                  PYTHONPATH=.claude/skills/skill-creator \
+                  python3 .claude/skills/skill-creator/scripts/run_eval.py \
+                    --eval-set /tmp/trigger-evals.json \
+                    --skill-path .claude/skills/ai-native-workflow \
+                    --runs-per-query 2 \
+                    --num-workers 4 \
+                    --timeout 60 \
+                    --verbose | tee eval-results.txt
+                  # run_eval.py exits 0 even when evals fail (failures are only
+                  # recorded in the JSON) — parse the summary and fail the step,
+                  # otherwise this gate can never go red.
+                  python3 - <<'PY'
+                  import json, sys
+                  with open("eval-results.txt") as f:
+                      results = json.load(f)
+                  failed = results["summary"]["failed"]
+                  if failed:
+                      print(f"::error::{failed} eval(s) failed — see the skill-eval-results artifact.")
+                      sys.exit(1)
+                  PY
+
+            - name: Upload results
+              # always(): on a red run the results are exactly what is needed
+              # for diagnosis — the default success() condition would drop them.
+              if: always() && steps.key.outputs.present == 'true'
+              uses: actions/upload-artifact@v7
+              with:
+                  name: skill-eval-results
+                  path: eval-results.txt
+                  if-no-files-found: ignore

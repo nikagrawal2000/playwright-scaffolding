@@ -1,0 +1,29 @@
+# lint-fixtures/forbidden/manifest.tsv -- one Constitution violation per fixture.
+# Columns (tab-separated): fixture | plant path | ESLint rule id | hook rule id
+# scripts/check-enforcement.sh plants each fixture at its path (the rules are
+# path-scoped and typed linting needs a real file) and proves three layers
+# agree: ESLint reports exactly the ESLint column (and no other scaffold/*
+# rule), the PreToolUse hook blocks a Write of the fixture with exactly the
+# hook column, and the hook's --scan mode reports the same id. `-` means the
+# layer deliberately does not carry the rule (then it must report nothing).
+# scripts/check-hook-eslint-parity.sh reads both columns: every plugin rule
+# and every hook rule (the two write-time gates excepted) needs a row here.
+no-hard-wait.spec.ts	tests/app/functional/__forbidden__no-hard-wait.spec.ts	scaffold/no-hard-wait	no-hard-wait
+no-hard-wait-timers.spec.ts	tests/app/functional/__forbidden__no-hard-wait-timers.spec.ts	scaffold/no-hard-wait	no-hard-wait
+no-playwright-test-import.spec.ts	tests/app/functional/__forbidden__no-playwright-test-import.spec.ts	scaffold/no-playwright-test-import	no-playwright-test-import
+no-manual-instantiation.spec.ts	tests/app/functional/__forbidden__no-manual-instantiation.spec.ts	scaffold/no-manual-instantiation	no-manual-instantiation
+no-tags-on-describe.spec.ts	tests/app/functional/__forbidden__no-tags-on-describe.spec.ts	scaffold/no-tags-on-describe	no-tags-on-describe
+no-functional-tag.spec.ts	tests/app/functional/__forbidden__no-functional-tag.spec.ts	scaffold/no-functional-tag	no-functional-tag
+no-multiple-tags.spec.ts	tests/app/functional/__forbidden__no-multiple-tags.spec.ts	scaffold/no-multiple-tags	no-multiple-tags
+no-unknown-tag.spec.ts	tests/app/functional/__forbidden__no-unknown-tag.spec.ts	scaffold/no-unknown-tag	no-unknown-tag
+no-missing-tag.spec.ts	tests/app/functional/__forbidden__no-missing-tag.spec.ts	scaffold/no-missing-tag	no-missing-tag
+no-hardcoded-test-content.spec.ts	tests/app/functional/__forbidden__no-hardcoded-test-content.spec.ts	scaffold/no-hardcoded-test-content	no-hardcoded-test-content
+no-xpath.spec.ts	tests/app/functional/__forbidden__no-xpath.spec.ts	scaffold/no-xpath	no-xpath
+no-hardcoded-goto-url.spec.ts	tests/app/functional/__forbidden__no-hardcoded-goto-url.spec.ts	scaffold/no-hardcoded-goto-url	no-hardcoded-goto-url
+no-hardcoded-url-prop.ts	fixtures/api/__forbidden__url-prop-fixture.ts	scaffold/no-hardcoded-url-prop	no-hardcoded-url
+no-loose-schema.ts	fixtures/api/schemas/app/__forbidden__LooseSchema.ts	scaffold/no-loose-schema	no-loose-schema
+static-data-literals-only.ts	test-data/static/app/__forbidden__runtime.ts	scaffold/static-data-literals-only	no-runtime-code-in-static-data
+no-jsdoc-on-locators.ts	pages/app/__forbidden__.page.ts	scaffold/no-jsdoc-on-locators	no-jsdoc-on-locators
+no-json-static-data.json	test-data/static/app/__forbidden__.json	-	no-json-static-data
+no-inline-universal-invalids.spec.ts	tests/app/functional/__forbidden__no-inline-universal-invalids.spec.ts	-	no-inline-universal-invalids
+no-eslint-disable-scaffold.spec.ts	tests/app/functional/__forbidden__no-eslint-disable-scaffold.spec.ts	-	no-eslint-disable-scaffold

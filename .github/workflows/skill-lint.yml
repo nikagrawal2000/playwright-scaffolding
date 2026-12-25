@@ -1,0 +1,121 @@
+# Gates the orchestration layer: every PR (and push to main) touching the
+# rule trees, the Constitution, the linters, or a version surface must pass
+# the skill drift checks and the version-drift check. Bash, git, the python3
+# standard library and the runner's node; only `enforcement-ast` runs `npm ci`.
+name: Skill Lint
+
+permissions:
+    contents: read
+
+on:
+    push:
+        branches: [main]
+        paths:
+            - 'AGENTS.md'
+            - 'CLAUDE.md'
+            - 'AI-WORKFLOWS.md'
+            - 'skills-lock.json'
+            - '.claude/**'
+            - '.agents/**'
+            - '.github/prompts/**'
+            - '.github/workflows/skill-lint.yml'
+            - 'scripts/check-*.sh'
+            - 'scripts/sync-*.sh'
+            - 'scripts/rules-manifest.txt'
+            - 'scripts/playwright-cli.sh'
+            - 'scripts/playwright-cli.cmd'
+            - 'eslint.config.mts'
+            - 'eslint-rules/**'
+            - 'lint-fixtures/**'
+            - 'test-data/static/**'
+            - 'VERSION'
+            - 'package.json'
+            - 'package-lock.json'
+            - 'CHANGELOG.md'
+    pull_request:
+        paths:
+            - 'AGENTS.md'
+            - 'CLAUDE.md'
+            - 'AI-WORKFLOWS.md'
+            - 'skills-lock.json'
+            - '.claude/**'
+            - '.agents/**'
+            - '.github/prompts/**'
+            - '.github/workflows/skill-lint.yml'
+            - 'scripts/check-*.sh'
+            - 'scripts/sync-*.sh'
+            - 'scripts/rules-manifest.txt'
+            - 'scripts/playwright-cli.sh'
+            - 'scripts/playwright-cli.cmd'
+            - 'eslint.config.mts'
+            - 'eslint-rules/**'
+            - 'lint-fixtures/**'
+            - 'test-data/static/**'
+            - 'VERSION'
+            - 'package.json'
+            - 'package-lock.json'
+            - 'CHANGELOG.md'
+
+jobs:
+    skill-lint:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: AGENTS.md budget, bare @, Skills Index sync; CLAUDE.md import; Copilot prompt anchors
+              run: bash scripts/check-agents-md.sh
+
+            - name: .agents/skills matches generation from .claude/skills
+              run: bash scripts/check-skills-sync.sh
+
+            - name: Constitution rules -> skill Critical blocks
+              run: bash scripts/check-rules-drift.sh
+
+            - name: SKILL.md -> references/ pointers, orphans, anchors
+              run: bash scripts/check-skill-references-drift.sh
+
+            - name: Cross-skill heading pointers resolve
+              run: bash scripts/check-heading-pointers.sh
+
+            - name: Skills Index sync, frontmatter, cross-skill refs
+              run: bash scripts/check-skill-crossrefs.sh
+
+            - name: Skill shape (authoring caps, headings, harness-neutral wording)
+              run: bash scripts/check-skill-shape.sh
+
+            - name: Enforcement hooks fire and fail closed (canary)
+              run: bash scripts/check-hooks-canary.sh
+
+            - name: Hook rules <-> ESLint plugin rules stay in lockstep
+              run: bash scripts/check-hook-eslint-parity.sh
+
+            - name: test-data/static holds TypeScript only
+              run: bash scripts/check-static-data.sh
+
+    version-lint:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: VERSION <-> package.json <-> package-lock.json <-> CHANGELOG consistency
+              run: bash scripts/check-version-drift.sh
+
+    # The AST enforcement layer (local ESLint plugin) needs Node — separate job
+    # so the bash-only lint jobs stay dependency-free and fast.
+    enforcement-ast:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 22
+                  cache: npm
+
+            - run: npm ci --prefer-offline
+
+            - name: Every forbidden fixture is rejected by ESLint, the hook and the review scan
+              run: bash scripts/check-enforcement.sh
+
+            - name: Vendored skill directories match skills-lock.json
+              run: bash scripts/sync-upstream-skills.sh verify

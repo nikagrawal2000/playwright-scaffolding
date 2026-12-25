@@ -1,0 +1,3 @@
+# Lint fixtures
+
+`forbidden/` holds at least one file per mechanical Constitution rule, each with exactly one violation, listed in `forbidden/manifest.tsv` (a rule with several shapes, such as `no-hard-wait`, has one fixture per shape). `npm run check:enforcement` proves three layers agree on every one of them: ESLint reports exactly the expected `scaffold/*` rule id, the PreToolUse hook blocks a Write of the fixture with exactly the expected hook rule id, and the hook's `--scan` mode (the pr-reviewer scan) reports the same. A `-` column means that layer deliberately does not carry the rule and must report nothing. The folder is excluded from `npm run lint`, `tsc` and the Playwright test directory; the fixtures only ever run through the check.

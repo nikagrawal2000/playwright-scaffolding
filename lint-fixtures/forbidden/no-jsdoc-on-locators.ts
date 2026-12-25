@@ -1,0 +1,10 @@
+import { Locator, Page } from '@playwright/test';
+
+export class ForbiddenPage {
+    constructor(private readonly page: Page) {}
+
+    /** The login heading. */
+    get heading(): Locator {
+        return this.page.getByRole('heading', { name: 'Login' });
+    }
+}

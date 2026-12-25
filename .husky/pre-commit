@@ -1,0 +1,58 @@
+# husky runs this file with `sh -e`; `set -e` keeps "any failing gate
+# aborts the commit" true when it is run directly (core.hooksPath=.husky).
+set -e
+
+npx lint-staged
+
+# Every gate below reads a known set of files; it runs only when one of
+# them is staged (added, modified, copied, renamed or deleted: a deleted
+# skill file or fixture must trigger its gates too, and a rename lists both
+# names), so a commit that touches none of them pays for lint-staged alone.
+# The gates read the working tree, not the index: stage the whole change.
+# The same gates run unconditionally in CI (.github/workflows/skill-lint.yml)
+# and in `npm run check:skills`.
+staged="$(git diff --cached --name-only --no-renames --diff-filter=ACMRD)"
+touches() { printf '%s\n' "$staged" | grep -qE "$1"; }
+
+# Constitution scan over the staged TypeScript: the hook's rules on the files
+# as they are, so the regex-only rules (no ESLint twin) gate every harness at
+# commit time too. lint-fixtures/ holds deliberate violations and is skipped.
+staged_ts="$(printf '%s\n' "$staged" | grep -E '\.ts$' | grep -vE '^lint-fixtures/' || true)"
+if [ -n "$staged_ts" ] && [ -f .claude/scripts/enforce_constitution.py ]; then
+    # run-python.sh finds a real Python 3 (Windows: python or py, not the
+    # Store stub); python3 directly when the launcher is absent.
+    py="python3"
+    [ -f .claude/scripts/run-python.sh ] && py="bash .claude/scripts/run-python.sh"
+    printf '%s\n' "$staged_ts" | while IFS= read -r f; do [ -f "$f" ] && printf '%s\0' "$f"; done \
+        | xargs -0 $py .claude/scripts/enforce_constitution.py --scan
+fi
+
+# Rule layer: the orchestrator, the Claude Code importer, the canonical and
+# generated skill trees, the workflow map, the Copilot prompt, the rule
+# manifest, the vendored-skill lock, and the scripts that gate or generate them.
+if touches '^(AGENTS\.md$|CLAUDE\.md$|AI-WORKFLOWS\.md$|\.claude/skills/|\.agents/skills/|\.github/prompts/|skills-lock\.json$|scripts/rules-manifest\.txt$|scripts/(check-agents-md|check-skills-sync|sync-skills|check-skill-shape|sync-upstream-skills|check-rules-drift|check-skill-references-drift|check-heading-pointers|check-skill-crossrefs)\.sh$)'; then
+    npm run --silent check:agents-md
+    npm run --silent check:skills-sync
+    npm run --silent check:skills-shape
+    npm run --silent skills:verify
+    npm run --silent check:skills-drift
+    npm run --silent check:skills-references
+    npm run --silent check:skills-headings
+    npm run --silent check:skills-crossrefs
+fi
+
+# Enforcement layer: the hook and its wiring, the ESLint plugin and config,
+# the forbidden fixtures, static test data, and the scripts that prove them.
+# check:skills-drift runs here too: it owns the hook-rule-id marker count.
+if touches '^(\.claude/scripts/|\.claude/settings\.json$|eslint\.config\.mts$|eslint-rules/|lint-fixtures/|test-data/static/|scripts/(check-hooks-canary|check-enforcement|check-static-data|check-hook-eslint-parity)\.sh$)'; then
+    npm run --silent check:hooks
+    npm run --silent check:enforcement
+    npm run --silent check:static-data
+    npm run --silent check:hook-eslint-parity
+    npm run --silent check:skills-drift
+fi
+
+# Version surfaces.
+if touches '^(VERSION|package\.json|package-lock\.json|CHANGELOG\.md)$'; then
+    npm run --silent check:version
+fi
