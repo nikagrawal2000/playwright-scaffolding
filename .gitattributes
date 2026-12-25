@@ -1,0 +1,10 @@
+ # Shell scripts and Dockerfiles must use LF — CRLF breaks bash shebangs and Docker RUN directives in Linux containers
+# Every text file is LF in the working tree too: with core.autocrlf=true a
+# Windows checkout otherwise turns AGENTS.md and the skills into CRLF and
+# the gates (budgets, headings, byte-for-byte sync) fail.
+* text=auto eol=lf
+*.sh text eol=lf
+Dockerfile text eol=lf
+# cmd.exe misparses labels and blocks in LF batch files.
+*.cmd text eol=crlf
+*.bat text eol=crlf
