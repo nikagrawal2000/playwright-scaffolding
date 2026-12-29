@@ -1,0 +1,49 @@
+{
+    "hooks": {
+        "PreToolUse": [
+            {
+                "matcher": "Write|Edit|MultiEdit",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/scripts/run-python.sh\" \"$CLAUDE_PROJECT_DIR/.claude/scripts/enforce_constitution.py\" || exit 2"
+                    }
+                ]
+            },
+            {
+                "matcher": "Bash",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/scripts/run-python.sh\" \"$CLAUDE_PROJECT_DIR/.claude/scripts/guard_bash_writes.py\" || exit 2"
+                    }
+                ]
+            }
+        ],
+        "PostToolUse": [
+            {
+                "matcher": "Write|Edit|MultiEdit",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/scripts/run-python.sh\" \"$CLAUDE_PROJECT_DIR/.claude/scripts/remind_refactor_values.py\""
+                    },
+                    {
+                        "type": "command",
+                        "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/scripts/run-python.sh\" \"$CLAUDE_PROJECT_DIR/.claude/scripts/remind_test_verification.py\""
+                    }
+                ]
+            }
+        ],
+        "UserPromptSubmit": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "echo 'Workflow reminder: non-trivial task -> load the ai-native-workflow skill FIRST (8 phases; Phase 4 confidence gate before any edit). Trivial one-liner -> Direct Mode, but open the file and verify the premise before editing.'"
+                    }
+                ]
+            }
+        ]
+    }
+}
